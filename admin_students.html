@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Students – Admin{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+    {% include "admin_sidebar.html" %}
+
+    <main class="admin-main">
+        <div class="admin-topbar">
+            <div>
+                <h1 class="page-title">Student Management</h1>
+                <p class="page-sub">{{ students|length }} students registered</p>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn btn-primary btn-sm" onclick="openModal('addModal')">+ Add Student</button>
+                <span class="admin-badge">{{ session['admin_username'] }}</span>
+                <a href="/admin/logout" class="btn btn-outline btn-sm">Logout</a>
+            </div>
+        </div>
+
+        <!-- Flash messages -->
+        {% set success = request.args.get('success') %}
+        {% set error = request.args.get('error') %}
+        {% if success %}
+        <div class="alert alert-success">✓ {{ success }}</div>
+        {% endif %}
+        {% if error %}
+        <div class="alert alert-error">✗ {{ error }}</div>
+        {% endif %}
+
+        <!-- Students Table -->
+        <div class="section-card">
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Register No</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Year</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in students %}
+                        <tr class="{{ 'row-blocked' if s.is_blocked else '' }}">
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ s.register_number }}</code></td>
+                            <td>{{ s.name }}</td>
+                            <td>{{ s.department }}</td>
+                            <td>Year {{ s.year }}</td>
+                            <td>
+                                {% if s.is_blocked %}
+                                <span class="badge badge-occupied">Blocked</span>
+                                {% else %}
+                                <span class="badge badge-available">Active</span>
+                                {% endif %}
+                            </td>
+                            <td class="action-cell">
+                                <!-- Edit -->
+                                <button class="btn btn-sm btn-outline"
+                                    onclick="openEdit({{ s.id }}, '{{ s.name }}', '{{ s.department }}', {{ s.year }})">
+                                    Edit
+                                </button>
+
+                                <!-- Block/Unblock -->
+                                <form method="POST" action="/admin/students/block/{{ s.id }}"
+                                      style="display:inline"
+                                      onsubmit="return confirm('Toggle block status for {{ s.name }}?')">
+                                    <button type="submit" class="btn btn-sm {{ 'btn-warning' if not s.is_blocked else 'btn-success' }}">
+                                        {{ 'Block' if not s.is_blocked else 'Unblock' }}
+                                    </button>
+                                </form>
+
+                                <!-- Delete -->
+                                <form method="POST" action="/admin/students/delete/{{ s.id }}"
+                                      style="display:inline"
+                                      onsubmit="return confirm('Permanently delete {{ s.name }}? This cannot be undone.')">
+                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- ── Add Student Modal ── -->
+<div class="modal-overlay" id="addModal" onclick="closeModal('addModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Add New Student</h3>
+            <button class="modal-close" onclick="closeModal('addModal')">×</button>
+        </div>
+        <form method="POST" action="/admin/students/add" class="modal-form">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="name" placeholder="Student full name" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Register Number</label>
+                    <input type="text" name="register_number" placeholder="e.g. 22CSE001" required>
+                </div>
+                <div class="form-group">
+                    <label>Year</label>
+                    <select name="year" required>
+                        <option value="1">Year 1</option>
+                        <option value="2">Year 2</option>
+                        <option value="3">Year 3</option>
+                        <option value="4">Year 4</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Department</label>
+                <select name="department" required>
+                    <option value="CSE">CSE</option>
+                    <option value="IT">IT</option>
+                    <option value="ECE">ECE</option>
+                    <option value="EEE">EEE</option>
+                    <option value="MECH">MECH</option>
+                    <option value="CIVIL">CIVIL</option>
+                    <option value="MBA">MBA</option>
+                    <option value="MCA">MCA</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="Initial password" required>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('addModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ── Edit Student Modal ── -->
+<div class="modal-overlay" id="editModal" onclick="closeModal('editModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Edit Student</h3>
+            <button class="modal-close" onclick="closeModal('editModal')">×</button>
+        </div>
+        <form method="POST" id="editForm" class="modal-form">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="name" id="editName" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Department</label>
+                    <input type="text" name="department" id="editDept" required>
+                </div>
+                <div class="form-group">
+                    <label>Year</label>
+                    <select name="year" id="editYear" required>
+                        <option value="1">Year 1</option>
+                        <option value="2">Year 2</option>
+                        <option value="3">Year 3</option>
+                        <option value="4">Year 4</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>New Password <small>(leave blank to keep current)</small></label>
+                <input type="password" name="password" placeholder="New password (optional)">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openModal(id) {
+    document.getElementById(id).classList.add('active');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+function openEdit(id, name, dept, year) {
+    document.getElementById('editForm').action = `/admin/students/edit/${id}`;
+    document.getElementById('editName').value = name;
+    document.getElementById('editDept').value = dept;
+    document.getElementById('editYear').value = year;
+    openModal('editModal');
+}
+</script>
+{% endblock %}

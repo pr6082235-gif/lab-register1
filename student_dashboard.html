@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Session Active – Smart Lab{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
+
+{% block content %}
+<div class="student-dashboard">
+    <!-- Top bar -->
+    <header class="student-header">
+        <div class="student-header-brand">
+            <div class="logo-sm">
+                <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
+                    <rect width="48" height="48" rx="10" fill="#1a73e8"/>
+                    <path d="M24 8L38 16V24C38 32 31 39 24 41C17 39 10 32 10 24V16L24 8Z" fill="white" opacity="0.9"/>
+                </svg>
+            </div>
+            <span>Smart Lab System</span>
+        </div>
+        <div class="header-pc-badge">{{ pc_number }}</div>
+    </header>
+
+    <!-- Main content -->
+    <main class="dashboard-main">
+        <!-- Status card -->
+        <div class="session-status-card">
+            <div class="status-indicator active">
+                <span class="pulse-ring"></span>
+                <span class="status-dot"></span>
+            </div>
+            <h2>Session Active</h2>
+            <p class="status-sub">Your lab session is currently running</p>
+        </div>
+
+        <!-- Info cards grid -->
+        <div class="info-grid">
+            <div class="info-card">
+                <div class="info-icon blue">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                    </svg>
+                </div>
+                <div class="info-text">
+                    <span class="info-label">Student Name</span>
+                    <span class="info-value">{{ student_name }}</span>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <div class="info-icon green">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z"/>
+                    </svg>
+                </div>
+                <div class="info-text">
+                    <span class="info-label">Register Number</span>
+                    <span class="info-value">{{ register_number }}</span>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <div class="info-icon orange">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 14H4v-4h11v4zm0-5H4V9h11v4zm5 5h-4V9h4v9z"/>
+                    </svg>
+                </div>
+                <div class="info-text">
+                    <span class="info-label">PC Number</span>
+                    <span class="info-value">{{ pc_number }}</span>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <div class="info-icon purple">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/>
+                    </svg>
+                </div>
+                <div class="info-text">
+                    <span class="info-label">Login Time</span>
+                    <span class="info-value">{{ login_time }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live session timer -->
+        <div class="timer-section">
+            <p class="timer-label">Session Duration</p>
+            <div class="timer-display" id="timer">00:00:00</div>
+            <p class="timer-date">{{ login_date }}</p>
+        </div>
+
+        <!-- Logout button -->
+        <form method="POST" action="/logout" onsubmit="return confirmLogout()">
+            <button type="submit" class="btn btn-danger btn-block btn-logout">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                Logout from Lab
+            </button>
+        </form>
+
+        <p class="logout-hint">Please logout when you finish your session to free the PC for others.</p>
+    </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Live session timer — counts up from login time
+const loginTimeStr = "{{ login_time }}";
+
+function parseLoginTime(timeStr) {
+    // timeStr is like "02:45 PM" — combine with today's date
+    const today = new Date().toDateString();
+    return new Date(today + ' ' + timeStr);
+}
+
+const loginTime = parseLoginTime(loginTimeStr);
+
+function updateTimer() {
+    const now = new Date();
+    const diff = Math.floor((now - loginTime) / 1000);
+    const h = Math.floor(diff / 3600).toString().padStart(2, '0');
+    const m = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+    const s = (diff % 60).toString().padStart(2, '0');
+    document.getElementById('timer').textContent = `${h}:${m}:${s}`;
+}
+
+setInterval(updateTimer, 1000);
+updateTimer();
+
+function confirmLogout() {
+    return confirm('Are you sure you want to logout? This will end your session and free the PC.');
+}
+</script>
+{% endblock %}

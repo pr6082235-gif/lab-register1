@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Admin{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+
+{% block content %}
+<!-- Sidebar -->
+<div class="admin-layout">
+    {% include "admin_sidebar.html" %}
+
+    <!-- Main Content -->
+    <main class="admin-main">
+        <div class="admin-topbar">
+            <div>
+                <h1 class="page-title">Lab Dashboard</h1>
+                <p class="page-sub">Live PC allocation overview</p>
+            </div>
+            <div class="topbar-actions">
+                <span class="admin-badge">{{ session['admin_username'] }}</span>
+                <a href="/admin/logout" class="btn btn-outline btn-sm">Logout</a>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <div class="stat-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 14H4v-4h11v4zm0-5H4V9h11v4zm5 5h-4V9h4v9z"/>
+                    </svg>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ stats.total }}</span>
+                    <span class="stat-label">Total PCs</span>
+                </div>
+            </div>
+            <div class="stat-card available">
+                <div class="stat-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                    </svg>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ stats.available }}</span>
+                    <span class="stat-label">Available</span>
+                </div>
+            </div>
+            <div class="stat-card occupied">
+                <div class="stat-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                    </svg>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ stats.occupied }}</span>
+                    <span class="stat-label">Occupied</span>
+                </div>
+            </div>
+            <div class="stat-card sessions">
+                <div class="stat-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/>
+                    </svg>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-num">{{ active_sessions|length }}</span>
+                    <span class="stat-label">Active Sessions</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PC Grid Map -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2>PC Lab Map</h2>
+                <button class="btn btn-outline btn-sm" onclick="refreshGrid()">↻ Refresh</button>
+            </div>
+            <div class="legend">
+                <span class="legend-item"><span class="legend-dot available"></span> Available</span>
+                <span class="legend-item"><span class="legend-dot occupied"></span> Occupied</span>
+            </div>
+            <div class="pc-grid" id="pcGrid">
+                {% for pc in pcs %}
+                <div class="pc-cell {{ 'occupied' if pc.status == 'Occupied' else 'available' }}"
+                     title="{{ pc.pc_number }} – {{ pc.status }}{% if pc.current_user %} ({{ pc.current_user }}){% endif %}">
+                    <span class="pc-num">{{ pc.pc_number.replace('PC-', '') }}</span>
+                    <span class="pc-status-dot"></span>
+                    {% if pc.current_user %}
+                    <span class="pc-user">{{ pc.current_user[:8] }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Active Sessions Table -->
+        <div class="section-card">
+            <div class="section-header">
+                <h2>Currently Active Sessions ({{ active_sessions|length }})</h2>
+            </div>
+            {% if active_sessions %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Register No</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Year</th>
+                            <th>PC</th>
+                            <th>Login Time</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in active_sessions %}
+                        <tr>
+                            <td><code>{{ s.register_number }}</code></td>
+                            <td>{{ s.name }}</td>
+                            <td>{{ s.department }}</td>
+                            <td>Year {{ s.year }}</td>
+                            <td><span class="badge badge-occupied">{{ s.pc_number }}</span></td>
+                            <td>{{ s.login_time.strftime('%I:%M %p') }}</td>
+                            <td class="live-duration" data-login="{{ s.login_time.isoformat() }}">—</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="#ccc">
+                    <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"/>
+                </svg>
+                <p>No active sessions right now. All PCs are available.</p>
+            </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh grid every 30 seconds
+let autoRefresh = setInterval(() => location.reload(), 30000);
+
+function refreshGrid() {
+    clearInterval(autoRefresh);
+    location.reload();
+}
+
+// Live duration counters
+function updateDurations() {
+    document.querySelectorAll('.live-duration').forEach(cell => {
+        const login = new Date(cell.dataset.login);
+        const diff = Math.floor((new Date() - login) / 1000);
+        const h = Math.floor(diff / 3600).toString().padStart(2, '0');
+        const m = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+        const s = (diff % 60).toString().padStart(2, '0');
+        cell.textContent = `${h}:${m}:${s}`;
+    });
+}
+setInterval(updateDurations, 1000);
+updateDurations();
+</script>
+{% endblock %}
